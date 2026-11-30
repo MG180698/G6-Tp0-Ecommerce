@@ -73,6 +73,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/productos/**").hasRole("VENDEDOR")
                 .requestMatchers(HttpMethod.DELETE, "/api/productos/**").hasRole("VENDEDOR")
 
+                // Gestión de categorías: también solo VENDEDOR (verlas, GET, es público)
+                .requestMatchers(HttpMethod.POST, "/api/categorias/**").hasRole("VENDEDOR")
+                .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("VENDEDOR")
+                .requestMatchers(HttpMethod.DELETE, "/api/categorias/**").hasRole("VENDEDOR")
+
                 // Cualquier otra petición requiere autenticación
                 .anyRequest().authenticated()
             )
