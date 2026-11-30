@@ -1,11 +1,12 @@
 package com.uade.TPO_Ecommerce_Grupo6.service;
 
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.uade.TPO_Ecommerce_Grupo6.config.JwtUtil;
-import com.uade.TPO_Ecommerce_Grupo6.exception.CredencialesInvalidasException;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.auth.LoginRequest;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.auth.LoginResponse;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.usuario.UsuarioResponse;
@@ -15,8 +16,10 @@ import com.uade.TPO_Ecommerce_Grupo6.repository.UsuarioRepository;
 /**
  * Módulo 2 — Autenticación.
  *
- * Valida las credenciales del usuario (email + password).
- * Reutiliza UsuarioRepository del Módulo 1 y el PasswordEncoder de SecurityConfig.
+ * Delega la validación de credenciales en el AuthenticationManager de Spring
+ * Security (como el modelo de la cátedra). Internamente usa el
+ * CustomUserDetailsService para buscar al usuario por email y el PasswordEncoder
+ * (BCrypt) para comparar la contraseña.
  */
 @Service
 @Transactional
@@ -24,15 +27,15 @@ public class AuthService {
 
     private static final String TIPO_TOKEN = "Bearer";
 
+    private final AuthenticationManager authenticationManager;
     private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
-    public AuthService(UsuarioRepository usuarioRepository,
-                       PasswordEncoder passwordEncoder,
+    public AuthService(AuthenticationManager authenticationManager,
+                       UsuarioRepository usuarioRepository,
                        JwtUtil jwtUtil) {
+        this.authenticationManager = authenticationManager;
         this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
     }
 
@@ -42,19 +45,21 @@ public class AuthService {
      *
      * @param request LoginRequest con email y password
      * @return LoginResponse con el token y el usuario (sin password)
-     * @throws CredencialesInvalidasException si el email no existe o la password es inválida
+     * @throws BadCredentialsException si el email no existe o la password es inválida
+     *         (GlobalExceptionHandler la convierte en 401)
      */
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
 
-        // Buscar usuario por email.
-        Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
-                .orElseThrow(CredencialesInvalidasException::new);
+        // Spring Security valida email + password. Si no coinciden, lanza
+        // BadCredentialsException (tanto si el email no existe como si la
+        // password es incorrecta: no revela cuál de las dos falló).
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
 
-        // Validar password con BCrypt. Nunca se compara en texto plano.
-        if (!passwordEncoder.matches(request.getPassword(), usuario.getPassword())) {
-            throw new CredencialesInvalidasException();
-        }
+        // Ya autenticado: se busca el usuario para armar la respuesta.
+        Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new BadCredentialsException("Email o contraseña incorrectos"));
 
         // Convertir a DTO (SIN password).
         UsuarioResponse usuarioResponse = new UsuarioResponse(

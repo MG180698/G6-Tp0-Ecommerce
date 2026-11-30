@@ -3,6 +3,7 @@ package com.uade.TPO_Ecommerce_Grupo6.exception;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -132,13 +133,18 @@ public class GlobalExceptionHandler {
 
     // 401 UNAUTHORIZED
 
-    @ExceptionHandler(CredencialesInvalidasException.class)
-    public ResponseEntity<ErrorResponse> handleCredencialesInvalidas(
-            CredencialesInvalidasException ex,
+    /**
+     * Login fallido: el AuthenticationManager lanza BadCredentialsException.
+     * Se responde siempre el mismo mensaje, sin decir si fallo el email o la
+     * password (asi nadie puede averiguar que emails estan registrados).
+     */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleBadCredentials(
+            BadCredentialsException ex,
             WebRequest request) {
 
         ErrorResponse error = new ErrorResponse(
-                ex.getMessage(),
+                "Email o contraseña incorrectos",
                 request.getDescription(false).replace("uri=", ""),
                 HttpStatus.UNAUTHORIZED.value()
         );
