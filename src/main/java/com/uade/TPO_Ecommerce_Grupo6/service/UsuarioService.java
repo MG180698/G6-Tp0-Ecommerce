@@ -52,8 +52,9 @@ public class UsuarioService {
                 .apellido(request.getApellido())
                 // La fecha la pone el servidor, no el cliente.
                 .fechaRegistro(LocalDateTime.now())
-                // Si el registro no pide un rol explicito, se crea como CLIENTE.
-                .rol(request.getRol() != null ? request.getRol() : RolUsuario.CLIENTE)
+                // Todo registro publico es CLIENTE. El rol no lo elige el cliente:
+                // si pudiera, cualquiera se haria VENDEDOR y administraria productos.
+                .rol(RolUsuario.CLIENTE)
                 .build();
 
         return convertirAResponse(usuarioRepository.save(usuario));

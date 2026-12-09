@@ -15,10 +15,8 @@ import com.uade.TPO_Ecommerce_Grupo6.repository.CarritoRepository;
 import com.uade.TPO_Ecommerce_Grupo6.repository.ItemCarritoRepository;
 import com.uade.TPO_Ecommerce_Grupo6.repository.ProductoRepository;
 import com.uade.TPO_Ecommerce_Grupo6.repository.UsuarioRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -216,7 +214,7 @@ public class CarritoService {
 
 
     private Usuario buscarUsuario(String username) {
-        return usuarioRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario autenticado no encontrado"));
+        return usuarioRepository.findByEmail(username)
+                .orElseThrow(() -> new UsuarioNoAutenticadoException("Usuario autenticado no encontrado"));
     }
 }

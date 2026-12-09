@@ -1,7 +1,5 @@
 package com.uade.TPO_Ecommerce_Grupo6.model.dto.usuario;
 
-import com.uade.TPO_Ecommerce_Grupo6.model.entity.RolUsuario;
-
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -12,7 +10,8 @@ import lombok.Setter;
 /**
  * Datos que manda el cliente para registrarse.
  *
- * No trae id ni fechaRegistro: los define el servidor. Ese es el motivo por el
+ * No trae id, fechaRegistro ni rol: los define el servidor (todo registro es
+ * CLIENTE; el cliente no puede elegir ser VENDEDOR). Ese es el motivo por el
  * que el registro no recibe la entidad Usuario directamente.
  */
 @Getter
@@ -41,8 +40,4 @@ public class UsuarioRequest {
     @NotBlank(message = "El apellido es obligatorio")
     @Size(max = 50, message = "El apellido no puede superar los 50 caracteres")
     private String apellido;
-
-    // Opcional. Si no viene, el usuario se registra como CLIENTE: es el caso
-    // normal. El VENDEDOR del sitio se da de alta una sola vez.
-    private RolUsuario rol;
 }
