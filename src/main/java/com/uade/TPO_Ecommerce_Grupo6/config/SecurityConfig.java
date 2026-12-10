@@ -1,6 +1,7 @@
 package com.uade.TPO_Ecommerce_Grupo6.config;
 
 import java.io.IOException;
+import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,8 +23,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.List;
-
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.error.ErrorResponse;
 
@@ -35,7 +34,6 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
-    // El ObjectMapper de Spring ya sabe serializar LocalDateTime (el timestamp de ErrorResponse).
     private final ObjectMapper objectMapper;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, ObjectMapper objectMapper) {
@@ -46,21 +44,25 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            // CORS: permite que el frontend (Vite en localhost:5173) llame a la API desde el navegador.
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-            // CSRF se deshabilita en APIs REST stateless: el cliente manda el token en cada request.
+            // CSRF deshabilitado: la cookie del token es SameSite=Lax (CookieSesion),
+            // asi que el navegador no la manda en un POST/PUT/DELETE que nace en
+            // otro sitio. Con el header Bearer no hay riesgo de CSRF.
             .csrf(csrf -> csrf.disable())
 
-            // Sin sesiones en el servidor. Cada request trae toda su informacion.
+            // Stateless: no hay sesion en el servidor, cada request trae su token.
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-            // Permite el frame para la consola de H2.
-            .headers(h -> h.frameOptions(f -> f.disable()))
+            // La consola de H2 usa frames: se permiten solo desde el mismo origen.
+            .headers(h -> h.frameOptions(f -> f.sameOrigin()))
 
-            // Reglas de autorización (Tarea 5)
+            // Gana la primera regla que coincide: las mas especificas van primero.
             .authorizeHttpRequests(auth -> auth
-                // Rutas públicas de autenticación y documentación
+                // /error: adonde Spring reenvia los errores; si no es publico, todo error da 401.
+                .requestMatchers("/error").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/productos/mios").hasRole("VENDEDOR")
+
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/usuarios").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
@@ -68,39 +70,30 @@ public class SecurityConfig {
                 .requestMatchers("/h2-console/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 
-                // Gestión de productos: restringido a usuarios con rol VENDEDOR
-                .requestMatchers(HttpMethod.POST, "/api/productos").hasRole("VENDEDOR")
+                // Productos (incluye sus imagenes) y categorias: solo VENDEDOR.
+                .requestMatchers(HttpMethod.POST, "/api/productos", "/api/productos/**").hasRole("VENDEDOR")
                 .requestMatchers(HttpMethod.PUT, "/api/productos/**").hasRole("VENDEDOR")
                 .requestMatchers(HttpMethod.DELETE, "/api/productos/**").hasRole("VENDEDOR")
-
-                // Gestión de categorías: también solo VENDEDOR (verlas, GET, es público)
                 .requestMatchers(HttpMethod.POST, "/api/categorias/**").hasRole("VENDEDOR")
                 .requestMatchers(HttpMethod.PUT, "/api/categorias/**").hasRole("VENDEDOR")
                 .requestMatchers(HttpMethod.DELETE, "/api/categorias/**").hasRole("VENDEDOR")
 
-                // Cualquier otra petición requiere autenticación
                 .anyRequest().authenticated()
             )
 
-            // Errores de seguridad en JSON, con el mismo formato que GlobalExceptionHandler.
-            // Estos errores pasan en los filtros, ANTES de llegar al controller,
-            // por eso el @RestControllerAdvice no los puede atrapar.
+            // 401 y 403 pasan en los filtros, antes del controller: el
+            // @RestControllerAdvice no los ve, asi que se arman aca con el mismo JSON.
             .exceptionHandling(ex -> ex
-                // 401: no hay token, o el token es invalido/vencido.
                 .authenticationEntryPoint(authenticationEntryPoint())
-                // 403: hay token valido, pero el rol no alcanza (ej. CLIENTE creando productos).
                 .accessDeniedHandler(accessDeniedHandler())
             )
 
-            // Registro del filtro JWT antes del filtro de usuario/contraseña estándar
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    /**
-     * Responde 401 cuando se pide una ruta protegida sin estar autenticado.
-     */
+    /** 401: ruta protegida sin token, o con uno invalido o vencido. */
     @Bean
     AuthenticationEntryPoint authenticationEntryPoint() {
         return (request, response, authException) -> escribirError(
@@ -108,9 +101,7 @@ public class SecurityConfig {
                 "Tenés que iniciar sesión para acceder a este recurso");
     }
 
-    /**
-     * Responde 403 cuando el usuario esta autenticado pero no tiene permiso.
-     */
+    /** 403: hay sesion, pero el rol no alcanza (por ejemplo, un CLIENTE creando productos). */
     @Bean
     AccessDeniedHandler accessDeniedHandler() {
         return (request, response, accessDeniedException) -> escribirError(
@@ -128,34 +119,30 @@ public class SecurityConfig {
     }
 
     /**
-     * AuthenticationManager que usa AuthService para el login.
-     * Spring lo arma solo con el CustomUserDetailsService (unico UserDetailsService)
-     * y el PasswordEncoder definido abajo: busca al usuario por email y compara
-     * la contraseña con BCrypt.
+     * Lo usa AuthService para el login. Spring lo arma con el
+     * CustomUserDetailsService y el PasswordEncoder de abajo.
      */
     @Bean
     AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
     }
 
-    /**
-     * Configuracion CORS: que origen, metodos y headers acepta la API.
-     */
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of("http://localhost:5173"));
+        config.setAllowedOrigins(List.of("http://localhost:5173", "http://127.0.0.1:5173"));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        // Necesario para que el navegador guarde y mande la cookie del login.
+        // Con credenciales el origen tiene que estar escrito: "*" no se permite.
+        config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
     }
 
-    /**
-     * BCrypt para hashear las contrasenias.
-     */
+    /** BCrypt: hash con sal, nunca se guarda la contraseña en texto plano. */
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

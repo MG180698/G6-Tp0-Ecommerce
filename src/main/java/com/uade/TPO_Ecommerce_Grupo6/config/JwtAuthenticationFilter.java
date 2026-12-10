@@ -7,6 +7,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -17,12 +18,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Filtro de autenticación JWT (Tarea 5).
- *
- * Se ejecuta una sola vez por petición HTTP (extiende OncePerRequestFilter).
- * Intercepta el encabezado Authorization, extrae el token Bearer, valida su firma
- * y vigencia usando JwtUtil, y carga los datos del usuario en el SecurityContext
- * para que Spring Security conozca al usuario autenticado y sus roles.
+ * Corre una vez por request: busca el JWT, lo valida y carga al usuario y sus
+ * roles en el SecurityContext. Sin token valido el request sigue sin
+ * autenticar, y si la ruta es protegida SecurityConfig responde 401.
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -44,20 +42,26 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain) throws ServletException, IOException {
 
-        final String authHeader = request.getHeader(HEADER_AUTHORIZATION);
+        final String token = obtenerToken(request);
 
-        if (authHeader == null || !authHeader.startsWith(TOKEN_PREFIX)) {
+        if (token == null) {
             filterChain.doFilter(request, response);
             return;
         }
-
-        final String token = authHeader.substring(TOKEN_PREFIX.length());
 
         if (jwtUtil.esTokenValido(token)) {
             String email = jwtUtil.extraerEmail(token);
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                UserDetails userDetails;
+                try {
+                    userDetails = userDetailsService.loadUserByUsername(email);
+                } catch (UsernameNotFoundException e) {
+                    // Token valido de un usuario que ya no existe (H2 se borra al
+                    // reiniciar): se sigue sin autenticar en vez de cortar el request.
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
                 if (jwtUtil.esTokenValido(token, userDetails)) {
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
@@ -72,5 +76,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    // Primero el header Bearer (Swagger, Postman, tests); si no viene, la
+    // cookie HttpOnly del login, que es la que usa el front.
+    private String obtenerToken(HttpServletRequest request) {
+        String authHeader = request.getHeader(HEADER_AUTHORIZATION);
+        if (authHeader != null && authHeader.startsWith(TOKEN_PREFIX)) {
+            return authHeader.substring(TOKEN_PREFIX.length());
+        }
+        return CookieSesion.leer(request);
     }
 }

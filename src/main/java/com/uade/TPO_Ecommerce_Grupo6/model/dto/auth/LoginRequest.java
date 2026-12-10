@@ -6,11 +6,6 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * Credenciales para login.
- *
- * El usuario se identifica por email (unico en la BD).
- */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
