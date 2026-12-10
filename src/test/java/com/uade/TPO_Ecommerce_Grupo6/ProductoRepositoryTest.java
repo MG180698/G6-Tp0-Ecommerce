@@ -13,12 +13,9 @@ import com.uade.TPO_Ecommerce_Grupo6.model.entity.Usuario;
 import com.uade.TPO_Ecommerce_Grupo6.repository.ProductoRepository;
 
 /**
- * @DataJpaTest levanta solo la capa JPA contra H2 (no el service/controller),
- * y hace rollback solo al final de cada test. Alcanza para probar las dos
- * queries derivadas de ProductoRepository sin necesitar el Módulo 1 (Usuario
- * se persiste directo con TestEntityManager, sin pasar por un repository).
+ * @DataJpaTest levanta solo la capa JPA contra H2 (sin services ni controllers)
+ * y hace rollback al final de cada test.
  */
-
 @DataJpaTest
 class ProductoRepositoryTest {
     @Autowired
@@ -41,6 +38,36 @@ class ProductoRepositoryTest {
         assertThat(productos)
                 .extracting(Producto::getNombre)
                 .containsExactly("Buzo", "Campera", "Zapatillas");
+    }
+
+    @Test
+    void elOrdenNoDistingueMayusculas() {
+        Categoria categoria = persistirCategoria("Tecnología");
+        Usuario vendedor = persistirVendedor();
+
+        persistirProducto("iPhone", categoria, vendedor);
+        persistirProducto("ASUS", categoria, vendedor);
+        persistirProducto("Amazon Echo", categoria, vendedor);
+        persistirProducto("Zenbook", categoria, vendedor);
+
+        assertThat(productoRepository.findAllByOrderByNombreAsc())
+                .extracting(Producto::getNombre)
+                .containsExactly("Amazon Echo", "ASUS", "iPhone", "Zenbook");
+    }
+
+    @Test
+    void listaSoloLosProductosDelVendedor() {
+        Categoria categoria = persistirCategoria("Audio");
+        Usuario ana = persistirVendedor();
+        Usuario beto = persistirVendedor();
+
+        persistirProducto("Parlante", categoria, ana);
+        persistirProducto("Auriculares", categoria, ana);
+        persistirProducto("Microfono", categoria, beto);
+
+        assertThat(productoRepository.findByUsuarioIdOrderByNombreAsc(ana.getId()))
+                .extracting(Producto::getNombre)
+                .containsExactly("Auriculares", "Parlante");
     }
 
     @Test
@@ -73,7 +100,6 @@ class ProductoRepositoryTest {
         usuario.setPassword("hash");
         usuario.setNombre("Test");
         usuario.setApellido("Vendedor");
-        // El rol es obligatorio desde que se separaron CLIENTE y VENDEDOR.
         usuario.setRol(RolUsuario.VENDEDOR);
         return entityManager.persistAndFlush(usuario);
     }
