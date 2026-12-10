@@ -14,15 +14,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * Foto de un producto. Se guarda la URL o ruta, no el archivo binario.
- *
- * Es una entidad propia y no un ElementCollection de Strings porque la catedra
- * pide demostrar relaciones JPA explicitas entre entidades reales, y porque asi
- * la imagen puede crecer con metadata sin romper el modelo.
- *
- * 
- */
+/** Foto de un producto: se guarda la URL, no el archivo. */
 @Entity
 @Table(name = "imagenes_producto")
 @Getter
@@ -38,7 +30,7 @@ public class ImagenProducto {
     @Column(nullable = false, length = 500)
     private String url;
 
-    // Define cual se muestra primero. La de menor orden es la principal.
+    // La de menor orden es la foto principal.
     @Column(name = "orden")
     private Integer orden;
 

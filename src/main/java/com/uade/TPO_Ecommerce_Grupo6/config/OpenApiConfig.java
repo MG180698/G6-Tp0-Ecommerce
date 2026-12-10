@@ -1,10 +1,13 @@
 package com.uade.TPO_Ecommerce_Grupo6.config;
 
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
@@ -18,10 +21,10 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI customOpenAPI() {
+        // Sin addSecurityItem global: si no, Swagger muestra el candado hasta en
+        // el login y el catalogo, que son publicos. El candado lo pone
+        // candadoSoloEnRutasProtegidas, abajo.
         return new OpenAPI()
-                .addSecurityItem(
-                        new SecurityRequirement()
-                                .addList(ESQUEMA_SEGURIDAD))
                 .components(
                         new Components()
                                 .addSecuritySchemes(
@@ -46,5 +49,28 @@ public class OpenApiConfig {
                         .license(new License()
                                 .name("UADE Academic License")
                                 .url("https://www.uade.edu.ar")));
+    }
+
+    /**
+     * Agrega el candado (bearerAuth) solo a las operaciones que piden sesion.
+     * Las publicas son las mismas que en SecurityConfig: login y logout,
+     * registro, y los GET del catalogo y de categorias (menos /mios).
+     */
+    @Bean
+    public OpenApiCustomizer candadoSoloEnRutasProtegidas() {
+        return openApi -> openApi.getPaths().forEach((ruta, item) ->
+                item.readOperationsMap().forEach((metodo, operacion) -> {
+                    if (!esPublica(ruta, metodo)) {
+                        operacion.addSecurityItem(new SecurityRequirement().addList(ESQUEMA_SEGURIDAD));
+                    }
+                }));
+    }
+
+    private static boolean esPublica(String ruta, PathItem.HttpMethod metodo) {
+        if (ruta.startsWith("/api/auth/")) return true;
+        if (metodo == PathItem.HttpMethod.POST && ruta.equals("/api/usuarios")) return true;
+        boolean esGet = metodo.name().equals(HttpMethod.GET.name());
+        return esGet && !ruta.equals("/api/productos/mios")
+                && (ruta.startsWith("/api/productos") || ruta.startsWith("/api/categorias"));
     }
 }

@@ -25,10 +25,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/**
- * Módulo 4 — Catálogo (solo lectura). El Módulo 5 agrega acá mismo los
- * métodos POST/PUT/DELETE de gestión de productos.
- */
 @Tag(
         name = "Productos",
         description = "Endpoints de catálogo y gestión de productos"
@@ -43,7 +39,7 @@ public class ProductoController {
         this.productoService = productoService;
     }
 
-    // Home: GET /api/productos o GET /api/productos?categoriaId=3
+    // GET /api/productos o /api/productos?categoriaId=3, en orden alfabetico.
     @Operation(
             summary = "Listar productos con orden alfabético y filtro opcional por categoría"
     )
@@ -55,7 +51,15 @@ public class ProductoController {
                 productoService.listarTodos(categoriaId));
     }
 
-    // Detalle: imagen ampliada y descripción completa.
+    @Operation(summary = "Listar las publicaciones del vendedor autenticado")
+    @GetMapping("/mios")
+    public ResponseEntity<List<ProductoResumenResponse>> listarMios(
+            @AuthenticationPrincipal Usuario usuarioAutenticado) {
+
+        return ResponseEntity.ok(
+                productoService.listarDelVendedor(usuarioAutenticado));
+    }
+
     @Operation(summary = "Obtener el detalle de un producto por ID")
     @GetMapping("/{id}")
     public ResponseEntity<ProductoDetalleResponse> buscarPorId(

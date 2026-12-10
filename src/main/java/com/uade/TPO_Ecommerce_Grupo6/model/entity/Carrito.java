@@ -9,15 +9,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/**
- * Carrito de compras.
- * OneToOne con Usuario: el enunciado habla de "el carrito" en singular por
- * usuario, no de varios carritos simultaneos. Se crea de forma perezosa (la
- * primera vez que el usuario agrega un item) para no llenar la tabla de
- * carritos vacios de gente que nunca compro.
- *
- *
- */
+/** Un carrito por usuario (OneToOne). Se crea la primera vez que agrega un producto. */
 @Entity
 @Table(name = "carritos")
 @Getter

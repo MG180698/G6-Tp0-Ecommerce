@@ -5,7 +5,9 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.uade.TPO_Ecommerce_Grupo6.exception.CategoriaConProductosException;
 import com.uade.TPO_Ecommerce_Grupo6.exception.CategoriaNoEncontradaException;
+import com.uade.TPO_Ecommerce_Grupo6.exception.DatoDuplicadoException;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.categoria.CategoriaRequest;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.categoria.CategoriaResponse;
 import com.uade.TPO_Ecommerce_Grupo6.model.entity.Categoria;
@@ -37,7 +39,7 @@ public class CategoriaService {
 
     public CategoriaResponse crear(CategoriaRequest request) {
         if (categoriaRepository.existsByNombreIgnoreCase(request.getNombre())) {
-            throw new IllegalArgumentException(
+            throw new DatoDuplicadoException(
                     "Ya existe una categoría con ese nombre"
             );
         }
@@ -63,7 +65,7 @@ public class CategoriaService {
         if (cambioElNombre
                 && categoriaRepository.existsByNombreIgnoreCase(
                         request.getNombre())) {
-            throw new IllegalArgumentException(
+            throw new DatoDuplicadoException(
                     "Ya existe una categoría con ese nombre"
             );
         }
@@ -81,9 +83,7 @@ public class CategoriaService {
         Categoria categoria = buscarEntidadPorId(id);
 
         if (!categoria.getProductos().isEmpty()) {
-            throw new IllegalStateException(
-                    "No se puede eliminar una categoría que tiene productos"
-            );
+            throw new CategoriaConProductosException();
         }
 
         categoriaRepository.delete(categoria);

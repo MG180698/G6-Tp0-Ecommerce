@@ -14,12 +14,8 @@ import com.uade.TPO_Ecommerce_Grupo6.model.entity.Usuario;
 import com.uade.TPO_Ecommerce_Grupo6.repository.UsuarioRepository;
 
 /**
- * Módulo 2 — Autenticación.
- *
- * Delega la validación de credenciales en el AuthenticationManager de Spring
- * Security (como el modelo de la cátedra). Internamente usa el
- * CustomUserDetailsService para buscar al usuario por email y el PasswordEncoder
- * (BCrypt) para comparar la contraseña.
+ * Login. Las credenciales las valida el AuthenticationManager de Spring
+ * Security, que usa CustomUserDetailsService (busca por email) y BCrypt.
  */
 @Service
 @Transactional
@@ -39,33 +35,19 @@ public class AuthService {
         this.jwtUtil = jwtUtil;
     }
 
-    /**
-     * Login: valida email + password y devuelve el JWT junto con los datos
-     * publicos del usuario.
-     *
-     * @param request LoginRequest con email y password
-     * @return LoginResponse con el token y el usuario (sin password)
-     * @throws BadCredentialsException si el email no existe o la password es inválida
-     *         (GlobalExceptionHandler la convierte en 401)
-     */
+    /** @throws BadCredentialsException si el email no existe o la contraseña no coincide (401) */
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
 
-        // Spring Security valida email + password. Si no coinciden, lanza
-        // BadCredentialsException (tanto si el email no existe como si la
-        // password es incorrecta: no revela cuál de las dos falló).
+        String email = UsuarioService.normalizarEmail(request.getEmail());
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword()));
+                new UsernamePasswordAuthenticationToken(email, request.getPassword()));
 
-        // Ya autenticado: se busca el usuario para armar la respuesta.
-        Usuario usuario = usuarioRepository.findByEmail(request.getEmail())
+        Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new BadCredentialsException("Email o contraseña incorrectos"));
 
-        // Convertir a DTO (SIN password).
         UsuarioResponse usuarioResponse = new UsuarioResponse(
                 usuario.getId(),
-                // getNombreUsuario y no getUsername: desde que la entidad
-                // implementa UserDetails, getUsername() devuelve el email.
                 usuario.getNombreUsuario(),
                 usuario.getEmail(),
                 usuario.getNombre(),

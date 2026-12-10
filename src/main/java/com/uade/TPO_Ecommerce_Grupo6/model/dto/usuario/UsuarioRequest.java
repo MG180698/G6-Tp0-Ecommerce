@@ -7,13 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * Datos que manda el cliente para registrarse.
- *
- * No trae id, fechaRegistro ni rol: los define el servidor (todo registro es
- * CLIENTE; el cliente no puede elegir ser VENDEDOR). Ese es el motivo por el
- * que el registro no recibe la entidad Usuario directamente.
- */
+/** Registro. No trae id, fecha ni rol: los pone el servidor (siempre CLIENTE). */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -28,7 +22,7 @@ public class UsuarioRequest {
     @Size(max = 100, message = "El email no puede superar los 100 caracteres")
     private String email;
 
-    // Se recibe en texto plano y se guarda hasheada. Nunca se devuelve.
+    // Llega en texto plano, se guarda hasheada y nunca se devuelve.
     @NotBlank(message = "La contraseña es obligatoria")
     @Size(min = 6, message = "La contraseña debe tener al menos 6 caracteres")
     private String password;

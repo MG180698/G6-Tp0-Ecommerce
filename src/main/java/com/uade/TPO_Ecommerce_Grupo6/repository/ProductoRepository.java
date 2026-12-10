@@ -9,14 +9,17 @@ import com.uade.TPO_Ecommerce_Grupo6.model.entity.Producto;
 
 @Repository
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
-    // Home: "productos ordenados alfabéticamente" con @EntityGraph para evitar N+1.
-    // Carga imagenes y categoria en una sola query en lugar de hacerlo bajo demanda.
+    // @EntityGraph trae imagenes y categoria en la misma consulta (evita N+1).
+    // LOWER: H2 distingue mayusculas al ordenar ("ASUS" quedaba antes que "Amazon").
     @EntityGraph(attributePaths = {"imagenes", "categoria"})
-    @Query("SELECT p FROM Producto p ORDER BY p.nombre ASC")
+    @Query("SELECT p FROM Producto p ORDER BY LOWER(p.nombre) ASC")
     List<Producto> findAllByOrderByNombreAsc();
 
-    // Filtro por categoría (?categoriaId=) manteniendo el mismo orden alfabético.
     @EntityGraph(attributePaths = {"imagenes", "categoria"})
-    @Query("SELECT p FROM Producto p WHERE p.categoria.id = ?1 ORDER BY p.nombre ASC")
+    @Query("SELECT p FROM Producto p WHERE p.categoria.id = ?1 ORDER BY LOWER(p.nombre) ASC")
     List<Producto> findByCategoriaIdOrderByNombreAsc(Long categoriaId);
+
+    @EntityGraph(attributePaths = {"imagenes", "categoria"})
+    @Query("SELECT p FROM Producto p WHERE p.usuario.id = ?1 ORDER BY LOWER(p.nombre) ASC")
+    List<Producto> findByUsuarioIdOrderByNombreAsc(Long usuarioId);
 }

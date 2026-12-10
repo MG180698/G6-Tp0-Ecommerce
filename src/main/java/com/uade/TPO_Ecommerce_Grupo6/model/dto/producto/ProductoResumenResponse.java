@@ -4,15 +4,7 @@ import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-/**
- * Producto tal como aparece en el listado del home (GET /api/productos).
- *
- * A propósito NO trae la descripción completa ni la lista entera de imágenes:
- * esas dos cosas solo hacen falta en el detalle (ProductoDetalleResponse). Si
- * el listado tuviera 50 productos, mandar la descripción larga y todas las
- * fotos de cada uno en cada respuesta sería payload de sobra — alcanza con
- * una imagen (la principal) para la miniatura.
- */
+/** Producto en el listado: sin descripcion ni todas las fotos, solo la principal. */
 
 @Getter
 @AllArgsConstructor
@@ -23,6 +15,6 @@ public class ProductoResumenResponse {
     private Integer stock;
     private String categoriaNombre;
 
-    // Null si el producto todavía no tiene ninguna foto cargada.
+    // null si no tiene fotos.
     private String imagenPrincipalUrl;
 }

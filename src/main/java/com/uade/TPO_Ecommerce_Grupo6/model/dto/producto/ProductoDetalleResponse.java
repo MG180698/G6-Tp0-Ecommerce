@@ -7,15 +7,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.imagen.ImagenProductoResponse;
 
-/**
- * Detalle de un producto (GET /api/productos/{id}): "imagen ampliada +
- * descripción", más todas las fotos ordenadas.
- *
- * Expone vendedorNombre (String), no el objeto Usuario completo: así no se
- * filtran datos del vendedor que no hacen falta acá (email, password hasheada,
- * fecha de registro). Mismo criterio que usa CategoriaResponse para no
- * exponer entidades directamente.
- */
+/** Detalle del producto. Del vendedor solo va el nombre: nunca la entidad Usuario. */
 
 @Getter
 @AllArgsConstructor
@@ -29,6 +21,6 @@ public class ProductoDetalleResponse {
     private String categoriaNombre;
     private String vendedorNombre;
 
-    // Ordenadas por el campo "orden" de ImagenProducto (la principal primero).
+    // La principal primero.
     private List<ImagenProductoResponse> imagenes;
 }

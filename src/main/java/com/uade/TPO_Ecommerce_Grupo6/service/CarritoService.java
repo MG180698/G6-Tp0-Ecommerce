@@ -66,7 +66,9 @@ public class CarritoService {
     public CarritoDTO agregarItem(String username, AgregarItemCarritoRequest request) {
         Usuario usuario = buscarUsuario(username);
         Long usuarioId = usuario.getId();
-        Carrito carrito = buscarCarrito(usuarioId);
+        // Si todavia no tiene carrito, se crea.
+        Carrito carrito = carritoRepository.findByUsuario_Id(usuarioId)
+                .orElseGet(() -> carritoRepository.save(Carrito.builder().usuario(usuario).build()));
         Producto producto = productoRepository
                 .findById(request.getProductoId())
                 .orElseThrow(() -> new ProductoNoEncontradoException(request.getProductoId()));
@@ -74,9 +76,10 @@ public class CarritoService {
                 .orElse(null);
 
         if (itemExistente != null) {
-            int nuevaCantidad = itemExistente.getCantidad() + request.getCantidad();
+            // En long: con int, 1 + Integer.MAX_VALUE da negativo y pasaba la validacion de stock.
+            long nuevaCantidad = (long) itemExistente.getCantidad() + request.getCantidad();
             validarStock(producto, nuevaCantidad);
-            itemExistente.setCantidad(nuevaCantidad);
+            itemExistente.setCantidad((int) nuevaCantidad);
             itemCarritoRepository.save(itemExistente);
         } else {
             validarStock(producto, request.getCantidad());
@@ -134,12 +137,11 @@ public class CarritoService {
             throw new IllegalStateException("No se puede realizar el checkout porque el carrito está vacío");
         }
 
-        // 1. Reutilización de código: validar stock disponible para todos los ítems antes de proceder
+        // Todo en una transaccion: si un producto no tiene stock, no se descuenta ninguno.
         for (ItemCarrito item : carrito.getItems()) {
             validarStock(item.getProducto(), item.getCantidad());
         }
 
-        // 2. Calcular monto total (precio * cantidad) y cantidad total de items
         BigDecimal montoTotal = BigDecimal.ZERO;
         int totalItemsComprados = 0;
 
@@ -149,12 +151,10 @@ public class CarritoService {
             totalItemsComprados += item.getCantidad();
         }
 
-        // 3. Descontar stock delegando en ProductoService dentro de la misma transacción
         for (ItemCarrito item : carrito.getItems()) {
             productoService.descontarStock(item.getProducto().getId(), item.getCantidad());
         }
 
-        // 4. Vaciar el carrito tras checkout exitoso
         carrito.vaciar();
         carritoRepository.save(carrito);
 
@@ -173,7 +173,7 @@ public class CarritoService {
                 .orElseThrow(() -> new CarritoNoEncontradoException(usuarioId));
     }
 
-    private void validarStock(Producto producto, Integer cantidadSolicitada) {
+    private void validarStock(Producto producto, long cantidadSolicitada) {
         if (cantidadSolicitada > producto.getStock()) {
             throw new StockInsuficienteException(
                     producto.getNombre(),

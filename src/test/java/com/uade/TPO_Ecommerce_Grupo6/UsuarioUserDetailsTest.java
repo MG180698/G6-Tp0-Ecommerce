@@ -8,12 +8,8 @@ import com.uade.TPO_Ecommerce_Grupo6.model.entity.RolUsuario;
 import com.uade.TPO_Ecommerce_Grupo6.model.entity.Usuario;
 
 /**
- * Verifica el contrato que Usuario firma con Spring Security al implementar
- * UserDetails. Son pruebas de objeto puro: no levantan el contexto ni la base.
- *
- * Existen porque hoy todavia no hay nadie que consuma UserDetails (el
- * CustomUserDetailsService y el filtro de JWT son tareas aparte), asi que sin
- * estos tests el contrato quedaria sin verificar hasta que alguien lo enchufe.
+ * Contrato que Usuario firma con Spring Security al implementar UserDetails.
+ * Son pruebas de objeto puro: no levantan el contexto ni la base.
  */
 class UsuarioUserDetailsTest {
 
