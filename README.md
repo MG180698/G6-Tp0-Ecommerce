@@ -63,7 +63,7 @@ Con un MySQL escuchando en `localhost:3306`:
 .\mvnw spring-boot:run "-Dspring-boot.run.profiles=mysql"
 ```
 
-La forma mas simple de tener ese MySQL es el contenedor de la clase 03. Se
+La forma mas simple de tener ese MySQL es un contenedor de Docker. Se
 ejecuta **una sola vez**:
 
 ```bash
@@ -118,6 +118,8 @@ al grupo antes de tocarlas, porque las comparten varios modulos.
 
 ![Diagrama entidad-relacion del e-commerce](docs/der.png)
 
+El mismo diagrama en PDF, para la entrega: [`docs/der.pdf`](docs/der.pdf).
+
 Las cuatro relaciones JPA que pide la catedra, y donde esta cada una:
 
 | Relacion | Donde |
@@ -135,13 +137,13 @@ sus DTOs. Las entidades ya estan y son compartidas.
 | # | Modulo | Endpoints | Estado |
 |---|---|---|---|
 | 0 | Kickoff: esqueleto, entidades y configuracion | - | Implementado |
-| 1 | Usuarios | `POST /api/usuarios`, `GET /api/usuarios/{id}` | Implementado |
-| 2 | Autenticacion + errores globales | `POST /api/auth/login` | Implementado |
+| 1 | Usuarios | `POST /api/usuarios`, `GET /api/usuarios/me`, `GET /api/usuarios/{id}` (solo el propio) | Implementado |
+| 2 | Autenticacion + errores globales | `POST /api/auth/login`, `POST /api/auth/logout` | Implementado |
 | 3 | Categorias (CRUD) | `GET/POST/PUT/DELETE /api/categorias` | Implementado |
 | 4 | Catalogo (listado y detalle) | `GET /api/productos`, `GET /api/productos/{id}` | Implementado |
-| 5 | Gestion de productos | `POST/PUT/DELETE /api/productos` | Implementado |
-| 6 | Imagenes de producto | `POST /api/productos/{id}/imagenes` | Implementado |
-| 7 | Carrito (items) | `GET/POST/PUT/DELETE /api/carrito` | Implementado |
+| 5 | Gestion de productos | `GET /api/productos/mios`, `POST /api/productos`, `PUT/DELETE /api/productos/{id}` | Implementado |
+| 6 | Imagenes de producto | `POST /api/productos/{id}/imagenes`, `DELETE /api/productos/{id}/imagenes/{imagenId}` | Implementado |
+| 7 | Carrito (items) | `GET/POST /api/carrito`, `POST /api/carrito/items`, `PUT/DELETE /api/carrito/items/{productoId}`, `DELETE /api/carrito/items` | Implementado |
 | 8 | Checkout + documentacion | `POST /api/carrito/checkout` | Implementado |
 
 ## Seguridad
@@ -168,25 +170,43 @@ registradas probando de a una.
 publicar, modificar o eliminar productos; el `CLIENTE` navega, arma el carrito y
 compra. Quien intenta una operacion que su rol no permite recibe **403**.
 
-El registro crea un `CLIENTE` salvo que se pida otro rol explicitamente:
+El registro (`POST /api/usuarios`) **siempre** crea un `CLIENTE`: el rol no lo
+elige quien se registra (si pudiera, cualquiera se haria `VENDEDOR`).
 
-```json
-POST /api/usuarios
-{ "username": "tienda", "email": "tienda@sitio.com", "password": "secreto123",
-  "nombre": "Mi", "apellido": "Tienda", "rol": "VENDEDOR" }
-```
+Al arrancar, `DatosIniciales` carga categorias, productos de ejemplo y dos
+usuarios de prueba (contraseña `Demo1234` en los dos):
+
+| Email | Rol |
+|---|---|
+| `vendedor@demo.com` | `VENDEDOR` (dueño de los productos de ejemplo) |
+| `cliente@demo.com` | `CLIENTE` |
 
 ### Autenticación con JWT
 
-El login (`POST /api/auth/login`) devuelve un token JWT. Para acceder a los
-endpoints protegidos, el cliente debe enviarlo en cada petición:
+El login (`POST /api/auth/login`) genera un token JWT y lo entrega de dos formas:
+
+- **Cookie HttpOnly** (`Set-Cookie: access_token=...; HttpOnly; SameSite=Lax`):
+  es la que usa el front. JavaScript no la puede leer (protege contra XSS) y el
+  navegador la manda sola en cada pedido (`credentials: 'include'`). Por eso
+  CORS tiene `allowCredentials(true)` con el origen del front escrito.
+- **En el body**, para probar desde Swagger o Postman con el header:
 
 ```http
 Authorization: Bearer <token>
 ```
 
-`JwtAuthenticationFilter` valida el token, carga al usuario y sus roles en el
-contexto de Spring Security. Los endpoints de autenticación, consulta de
+`JwtAuthenticationFilter` busca el token primero en el header y, si no viene,
+en la cookie. Lo valida, carga al usuario y sus roles en el
+contexto de Spring Security.
+
+- `POST /api/auth/logout` borra la cookie (el front no puede: es HttpOnly).
+- `GET /api/usuarios/me` devuelve el usuario logueado: el front lo usa al
+  cargar la página para saber si sigue habiendo sesión.
+- `jwt.cookie.secure` (variable `JWT_COOKIE_SECURE`) prende el atributo
+  `Secure`. En desarrollo queda en `false` porque Safari no guarda cookies
+  `Secure` en `http://localhost`; en producción, con HTTPS, va en `true`.
+
+Los endpoints de autenticación, consulta de
 productos, H2 y Swagger son públicos. La administración de productos requiere
 el rol `VENDEDOR`; el resto de los endpoints protegidos requiere autenticación.
 
@@ -196,6 +216,25 @@ login para probar los endpoints protegidos.
 > La versión de `jjwt` utilizada es la **0.11.5**, de acuerdo con el material de
 > la materia.
 
+
+## Tests
+
+```bash
+./mvnw test          # Windows: .\mvnw test
+```
+
+Corren contra H2 en memoria, sin MySQL ni el front.
+
+| Tipo | Clases | Que prueban |
+|---|---|---|
+| Unitarios (objeto puro) | `JwtUtilTest`, `UsuarioUserDetailsTest` | Firma, vencimiento y adulteracion del JWT; contrato de `UserDetails` |
+| Unitarios con Mockito | `service/UsuarioServiceTest`, `ProductoServiceTest`, `CarritoServiceTest` | Reglas de negocio sin base: rol forzado a CLIENTE, dueño del producto, stock nunca negativo, checkout todo o nada |
+| Repositorio (`@DataJpaTest`) | `ProductoRepositoryTest` | Consultas: orden alfabetico sin distinguir mayusculas, filtro por categoria y por vendedor |
+| Integracion (`@SpringBootTest` + MockMvc) | `api/SesionApiTest`, `CatalogoApiTest`, `CarritoApiTest`, `ErroresApiTest` | La API de punta a punta: cookie HttpOnly, logout, 401/403, CORS, ABM, carrito, checkout concurrente y errores 400/404/405/415 |
+
+Los de integracion no usan `@Transactional`: cada request hace commit como en
+la app real. Por eso los que cambian datos crean su propio cliente o producto
+(ver `ApiTestBase`).
 
 ## Como trabajamos
 
