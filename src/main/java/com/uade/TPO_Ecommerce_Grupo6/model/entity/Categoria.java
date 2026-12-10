@@ -16,15 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * Tipo de producto que vende el sitio.
- *
- * Es una entidad propia (y no un enum ni un String suelto dentro de Producto)
- * porque el enunciado pide listar las categorias como seccion independiente de
- * la home, via GET /api/categorias.
- *
- * 
- */
+/** Entidad propia (y no un enum) porque se administra con su propio CRUD. */
 @Entity
 @Table(name = "categorias")
 @Getter
@@ -43,7 +35,7 @@ public class Categoria {
     @Column(length = 200)
     private String descripcion;
 
-    // Lado inverso del ManyToOne de Producto: la foreign key vive en productos.
+    // Lado inverso: la foreign key esta en la tabla productos.
     @OneToMany(mappedBy = "categoria", fetch = FetchType.LAZY)
     private List<Producto> productos = new ArrayList<>();
 }

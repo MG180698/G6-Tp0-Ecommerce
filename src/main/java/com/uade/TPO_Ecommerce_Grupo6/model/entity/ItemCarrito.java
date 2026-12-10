@@ -4,11 +4,8 @@ import jakarta.persistence.*;
 import lombok.*;
 
 /**
- * Un producto con su cantidad dentro del carrito.
- * Entidad de asociacion explicita: Carrito y Producto no pueden unirse con un
- * ManyToMany directo porque la asociacion tiene un atributo propio, la cantidad.
- * Este es el patron estandar de JPA para ese caso.
- *
+ * Entidad intermedia entre Carrito y Producto. No es un @ManyToMany directo
+ * porque la relacion tiene un dato propio: la cantidad.
  */
 
 @Entity

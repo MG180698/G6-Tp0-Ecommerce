@@ -71,7 +71,7 @@ public class CarritoController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Realizar el checkout del carrito (Módulo 8)")
+    @Operation(summary = "Realizar el checkout del carrito")
     @PostMapping("/checkout")
     public ResponseEntity<CheckoutResponse> checkout(Authentication authentication) {
         String username = obtenerUsername(authentication);

@@ -16,16 +16,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/**
- * Publicacion de un producto en venta.
- *
- * Duenios: Modulo 4 (catalogo, lectura) y Modulo 5 (gestion, escritura).
- */
 @Entity
 @Table(name = "productos")
 @Getter
@@ -48,27 +44,28 @@ public class Producto {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal precio;
 
-    // Nunca negativo. La validacion vive en el service, no en la entidad.
     @Column(nullable = false)
     private Integer stock;
+
+    // Bloqueo optimista: cada UPDATE suma 1 y lleva "WHERE version = ?". Si dos
+    // compras leen el mismo producto, la segunda falla (409) en vez de vender
+    // unidades que ya no hay.
+    @Version
+    private Long version;
 
     @Column(name = "fecha_publicacion")
     private LocalDateTime fechaPublicacion;
 
-    // ManyToOne: muchos productos pertenecen a una unica categoria. El enunciado
-    // habla de "la categoria a la cual pertenece", en singular.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "categoria_id", nullable = false)
     private Categoria categoria;
 
-    // Duenio de la publicacion. Esta FK es la que permite validar que solo su
-    // creador pueda manejar el stock o eliminar el producto.
+    // Dueño de la publicacion: solo el puede editarla o borrarla.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
-    // OneToMany: el enunciado pide "una o mas fotos" por publicacion.
-    // orphanRemoval borra la imagen de la base si se la saca de esta lista.
+    // orphanRemoval: sacar una imagen de la lista la borra de la base.
     @OneToMany(mappedBy = "producto", fetch = FetchType.LAZY,
                cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ImagenProducto> imagenes = new ArrayList<>();

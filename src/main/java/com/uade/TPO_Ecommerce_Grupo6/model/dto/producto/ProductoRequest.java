@@ -3,6 +3,7 @@ package com.uade.TPO_Ecommerce_Grupo6.model.dto.producto;
 import java.math.BigDecimal;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,6 +27,8 @@ public class ProductoRequest {
 
     @NotNull(message = "El precio es obligatorio")
     @DecimalMin(value = "0.01", message = "El precio debe ser mayor a 0")
+    // La columna es DECIMAL(12,2): sin este limite un precio gigante rompe en la base.
+    @Digits(integer = 10, fraction = 2, message = "El precio admite hasta 10 cifras enteras y 2 decimales")
     private BigDecimal precio;
 
     @NotNull(message = "El stock es obligatorio")

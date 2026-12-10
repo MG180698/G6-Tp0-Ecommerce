@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.uade.TPO_Ecommerce_Grupo6.exception.AccesoNoAutorizadoException;
 import com.uade.TPO_Ecommerce_Grupo6.exception.CategoriaNoEncontradaException;
 import com.uade.TPO_Ecommerce_Grupo6.exception.ProductoNoEncontradoException;
+import com.uade.TPO_Ecommerce_Grupo6.exception.StockInsuficienteException;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.imagen.ImagenProductoResponse;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.producto.ProductoDetalleResponse;
 import com.uade.TPO_Ecommerce_Grupo6.model.dto.producto.ProductoRequest;
@@ -21,15 +22,9 @@ import com.uade.TPO_Ecommerce_Grupo6.model.entity.RolUsuario;
 import com.uade.TPO_Ecommerce_Grupo6.model.entity.Usuario;
 import com.uade.TPO_Ecommerce_Grupo6.repository.CategoriaRepository;
 import com.uade.TPO_Ecommerce_Grupo6.repository.ImagenProductoRepository;
+import com.uade.TPO_Ecommerce_Grupo6.repository.ItemCarritoRepository;
 import com.uade.TPO_Ecommerce_Grupo6.repository.ProductoRepository;
 
-/**
- * Módulo 4 — Catálogo (solo lectura): home con listado alfabético + filtro por
- * categoría, y detalle de producto.
- *
- * El Módulo 5 (gestión: alta/baja/modificación) agrega sus métodos de
- * escritura en esta misma clase.
- */
 @Service
 @Transactional
 public class ProductoService {
@@ -37,15 +32,18 @@ public class ProductoService {
     private final ProductoRepository productoRepository;
     private final ImagenProductoRepository imagenProductoRepository;
     private final CategoriaRepository categoriaRepository;
+    private final ItemCarritoRepository itemCarritoRepository;
 
     public ProductoService(
             ProductoRepository productoRepository,
             ImagenProductoRepository imagenProductoRepository,
-            CategoriaRepository categoriaRepository) {
+            CategoriaRepository categoriaRepository,
+            ItemCarritoRepository itemCarritoRepository) {
 
         this.productoRepository = productoRepository;
         this.imagenProductoRepository = imagenProductoRepository;
         this.categoriaRepository = categoriaRepository;
+        this.itemCarritoRepository = itemCarritoRepository;
     }
 
     public ProductoDetalleResponse crear(
@@ -115,16 +113,32 @@ public class ProductoService {
                     "Solo el vendedor que publico el producto puede eliminarlo");
         }
 
+        // Primero se saca de los carritos (la FK lo exige). Las imagenes se borran por cascade.
+        itemCarritoRepository.eliminarPorProducto(id);
         productoRepository.delete(producto);
     }
 
-    /**
-     * Descuenta el stock de un producto vendido durante el checkout.
-     * Reutilizado por el Módulo 8 (Checkout) dentro de la misma transacción.
-     */
-    public void descontarStock(Long productoId, Integer cantidad) {
+    // El producto, solo si es del vendedor logueado (si no, 403).
+    public Producto buscarPropio(Long id, Usuario usuario) {
+        Producto producto = buscarEntidadPorId(id);
+        validarQueSeaVendedor(usuario);
+        if (!producto.getUsuario().getId().equals(usuario.getId())) {
+            throw new AccesoNoAutorizadoException(
+                    "Solo el vendedor que publico el producto puede cambiar sus fotos");
+        }
+        return producto;
+    }
 
+    // Lo llama el checkout, dentro de su misma transaccion.
+    public void descontarStock(Long productoId, Integer cantidad) {
+        if (cantidad == null || cantidad <= 0) {
+            throw new IllegalArgumentException("La cantidad a descontar debe ser mayor a 0");
+        }
         Producto producto = buscarEntidadPorId(productoId);
+        // El stock nunca queda negativo. Si otra compra lo cambio en paralelo, lo frena @Version.
+        if (cantidad > producto.getStock()) {
+            throw new StockInsuficienteException(producto.getNombre(), cantidad, producto.getStock());
+        }
         producto.setStock(producto.getStock() - cantidad);
         productoRepository.save(producto);
     }
@@ -142,6 +156,17 @@ public class ProductoService {
     }
 
     @Transactional(readOnly = true)
+    public List<ProductoResumenResponse> listarDelVendedor(Usuario usuario) {
+
+        validarQueSeaVendedor(usuario);
+
+        return productoRepository.findByUsuarioIdOrderByNombreAsc(usuario.getId())
+                .stream()
+                .map(this::convertirAResumen)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public ProductoDetalleResponse buscarPorId(Long id) {
 
         Producto producto = buscarEntidadPorId(id);
@@ -152,9 +177,6 @@ public class ProductoService {
         return convertirADetalle(producto, imagenes);
     }
 
-    /**
-     * Solo un usuario con rol VENDEDOR puede administrar productos.
-     */
     private void validarQueSeaVendedor(Usuario usuario) {
 
         if (usuario.getRol() != RolUsuario.VENDEDOR) {
